@@ -224,6 +224,12 @@ uninstall() {
         fi
     done
 
+    # Remove library symlinks
+    if [[ -d "$SCRIPTS_DIR/lib" ]]; then
+        rm -rf "$SCRIPTS_DIR/lib"
+        success "Removed library directory"
+    fi
+
     # Remove install directory
     if [[ -d "$INSTALL_DIR" ]]; then
         rm -rf "$INSTALL_DIR"
@@ -286,9 +292,11 @@ install() {
     # Create directories
     mkdir -p "$INSTALL_DIR"
     mkdir -p "$SCRIPTS_DIR"
+    mkdir -p "$SCRIPTS_DIR/lib"
     mkdir -p "$COMMANDS_DIR"
     mkdir -p "$AGENTS_DIR"
     mkdir -p "$WORKTREES_DIR"
+    mkdir -p "$CLAUDE_DIR/worker-states"
 
     # Copy source to install directory (for reference/updates)
     if [[ "$source_dir" != "$INSTALL_DIR" ]]; then
@@ -312,6 +320,60 @@ install() {
     done
     chmod +x "$SCRIPTS_DIR"/*.sh 2>/dev/null || true
     success "Scripts installed to $SCRIPTS_DIR"
+
+    # Install library files
+    info "Installing library files..."
+    if [[ -d "$source_dir/scripts/lib" ]]; then
+        for lib_file in "$source_dir/scripts/lib/"*.sh; do
+            if [[ -f "$lib_file" ]]; then
+                local lib_name
+                lib_name=$(basename "$lib_file")
+
+                # Remove existing (file or symlink)
+                rm -f "$SCRIPTS_DIR/lib/$lib_name"
+
+                # Create symlink
+                ln -sf "$INSTALL_DIR/scripts/lib/$lib_name" "$SCRIPTS_DIR/lib/$lib_name"
+            fi
+        done
+        chmod +x "$SCRIPTS_DIR/lib/"*.sh 2>/dev/null || true
+        success "Library files installed to $SCRIPTS_DIR/lib"
+    fi
+
+    # Create default config file if it doesn't exist
+    local config_file="$CLAUDE_DIR/orchestrator.conf"
+    if [[ ! -f "$config_file" ]]; then
+        info "Creating default configuration file..."
+        cat > "$config_file" << 'CONFIG'
+# Claude Code Orchestrator Configuration
+# This file is sourced by bash, so use valid bash syntax
+
+# Repository settings (auto-detected from git remote if not set)
+# REPO_FULL="owner/repo-name"
+# REPO_NAME="repo-name"
+
+# Orchestrator loop settings
+POLL_INTERVAL=5                    # Seconds between status checks
+
+# Network retry settings
+RETRY_COUNT=4                      # Number of retries for network operations
+RETRY_BASE_DELAY=2                 # Base delay in seconds (exponential backoff)
+
+# PR merge settings
+AUTO_MERGE=false                   # Auto-merge PRs after all checks pass
+REQUIRE_REVIEW=true                # Require QA review before merge
+REQUIRE_CI=true                    # Require CI to pass before merge
+
+# Agent thresholds
+CODE_SIMPLIFIER_THRESHOLD=100      # Lines changed to trigger code-simplifier
+
+# Logging
+# LOG_LEVEL=INFO                   # DEBUG, INFO, WARN, ERROR
+CONFIG
+        success "Created config at $config_file"
+    else
+        info "Config file already exists at $config_file"
+    fi
 
     # Install commands (copy, preserve user customizations)
     info "Installing commands..."
