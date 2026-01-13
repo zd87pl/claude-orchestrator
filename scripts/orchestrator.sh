@@ -132,7 +132,7 @@ prs_list() {
     fi
 
     if declare -f gh_retry &>/dev/null; then
-        gh_retry gh pr list --state open --repo "$REPO_FULL" 2>/dev/null
+        gh_retry pr list --state open --repo "$REPO_FULL" 2>/dev/null
     else
         gh pr list --state open --repo "$REPO_FULL" 2>/dev/null
     fi

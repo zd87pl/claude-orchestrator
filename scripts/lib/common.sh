@@ -246,54 +246,80 @@ detect_worker_state_robust() {
     fi
 
     # Strategy 2: Pattern-based detection with confidence scoring
+    # Keep track of best match
     local STATE="UNKNOWN"
     local CONFIDENCE=0
+    local NEW_CONFIDENCE=0
 
     # Check for initialization prompt (Claude just started)
     if echo "$OUTPUT" | grep -qiE '(Try "how does|>\s*$|\? for shortcuts|Welcome to Claude)'; then
         if ! echo "$OUTPUT" | grep -qiE "(Reading|WORKER\.md|task|error|working on)"; then
-            STATE="NEEDS_INIT"
-            CONFIDENCE=80
+            NEW_CONFIDENCE=80
+            if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+                STATE="NEEDS_INIT"
+                CONFIDENCE=$NEW_CONFIDENCE
+            fi
         fi
     fi
 
     # Check for MCP server prompt
     if echo "$OUTPUT" | grep -qiE "(MCP servers found|Space to select.*Enter to confirm|Select MCP)"; then
-        STATE="MCP_PROMPT"
-        CONFIDENCE=90
+        NEW_CONFIDENCE=90
+        if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+            STATE="MCP_PROMPT"
+            CONFIDENCE=$NEW_CONFIDENCE
+        fi
     fi
 
     # Check for trust prompt
     if echo "$OUTPUT" | grep -qiE "(Trust this project|Do you trust|trust the files)"; then
-        STATE="TRUST_PROMPT"
-        CONFIDENCE=90
+        NEW_CONFIDENCE=90
+        if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+            STATE="TRUST_PROMPT"
+            CONFIDENCE=$NEW_CONFIDENCE
+        fi
     fi
 
     # Check for PR-related states
     if echo "$OUTPUT" | grep -qiE "(PR created|pull request|opened.*PR|github\.com/.*/pull/)"; then
-        STATE="PR_OPEN"
-        CONFIDENCE=85
+        NEW_CONFIDENCE=85
+        if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+            STATE="PR_OPEN"
+            CONFIDENCE=$NEW_CONFIDENCE
+        fi
 
-        # Check if merged
+        # Check if merged (higher confidence than just PR_OPEN)
         if echo "$OUTPUT" | grep -qiE "(merged|✓.*merged|Pull request.*merged|has been merged)"; then
-            STATE="MERGED"
-            CONFIDENCE=90
+            NEW_CONFIDENCE=92
+            if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+                STATE="MERGED"
+                CONFIDENCE=$NEW_CONFIDENCE
+            fi
         fi
     fi
 
     # Check for waiting for input
     if echo "$OUTPUT" | grep -qiE "(Do you want to proceed|waiting for|proceed\?|continue\?|y/n|yes/no|\[Y/n\]|\[y/N\]|Confirm\?)"; then
-        STATE="WAITING_INPUT"
-        CONFIDENCE=85
+        NEW_CONFIDENCE=85
+        if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+            STATE="WAITING_INPUT"
+            CONFIDENCE=$NEW_CONFIDENCE
+        fi
     fi
 
     # Check for errors (be careful not to match error handling code)
-    if echo "$OUTPUT" | grep -qiE "^(error:|Error:|ERROR:|fatal:|FATAL:)"; then
-        STATE="ERROR"
-        CONFIDENCE=75
+    if echo "$OUTPUT" | grep -qE "^(error:|Error:|ERROR:|fatal:|FATAL:)"; then
+        NEW_CONFIDENCE=75
+        if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+            STATE="ERROR"
+            CONFIDENCE=$NEW_CONFIDENCE
+        fi
     elif echo "$OUTPUT" | grep -qiE "(failed to|could not|exception occurred|traceback|stack trace)"; then
-        STATE="ERROR"
-        CONFIDENCE=60
+        NEW_CONFIDENCE=60
+        if [[ $NEW_CONFIDENCE -gt $CONFIDENCE ]]; then
+            STATE="ERROR"
+            CONFIDENCE=$NEW_CONFIDENCE
+        fi
     fi
 
     # If no strong signal, assume working (but with low confidence)

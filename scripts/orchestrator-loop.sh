@@ -231,14 +231,14 @@ get_worker_info() {
 get_pr_for_branch() {
     local branch
     branch=$(sanitize_branch "$1")
-    gh_retry gh pr list --repo "$REPO_FULL" --head "$branch" --state open --json number --jq '.[0].number' 2>/dev/null
+    gh_retry pr list --repo "$REPO_FULL" --head "$branch" --state open --json number --jq '.[0].number' 2>/dev/null
 }
 
 check_pr_status() {
     local pr_num="$1"
     local checks_output
 
-    checks_output=$(gh_retry gh pr checks "$pr_num" --repo "$REPO_FULL" 2>/dev/null) || {
+    checks_output=$(gh_retry pr checks "$pr_num" --repo "$REPO_FULL" 2>/dev/null) || {
         log_warn "Failed to get PR checks for #$pr_num"
         echo "UNKNOWN"
         return
@@ -257,7 +257,7 @@ merge_pr() {
     local pr_num="$1"
     log "Auto-merging PR #$pr_num"
 
-    if gh_retry gh pr merge "$pr_num" --repo "$REPO_FULL" --squash --delete-branch 2>&1 | tee -a "$LOG_FILE"; then
+    if gh_retry pr merge "$pr_num" --repo "$REPO_FULL" --squash --delete-branch 2>&1 | tee -a "$LOG_FILE"; then
         log "Successfully merged PR #$pr_num"
         return 0
     else
@@ -282,7 +282,7 @@ run_review() {
     log "Running /review for PR #$PR_NUM (branch: $SAFE_BRANCH)"
 
     # Add 'review-pending' label to track review status
-    gh_retry gh pr edit "$PR_NUM" --repo "$REPO_FULL" --add-label "review-pending" 2>/dev/null || true
+    gh_retry pr edit "$PR_NUM" --repo "$REPO_FULL" --add-label "review-pending" 2>/dev/null || true
 
     # Tell the worker to run the review
     send_to_worker "$TAB" "/review $SAFE_BRANCH"
@@ -308,7 +308,7 @@ check_review_complete() {
 mark_pr_reviewed() {
     local PR_NUM="$1"
     log "PR #$PR_NUM passed review"
-    gh_retry gh pr edit "$PR_NUM" --repo "$REPO_FULL" --remove-label "review-pending" --add-label "reviewed" 2>/dev/null || true
+    gh_retry pr edit "$PR_NUM" --repo "$REPO_FULL" --remove-label "review-pending" --add-label "reviewed" 2>/dev/null || true
 }
 
 # Check if PR needs devops review (infrastructure changes)
@@ -316,7 +316,7 @@ needs_devops_review() {
     local PR_NUM="$1"
     local FILES
 
-    FILES=$(gh_retry gh pr diff "$PR_NUM" --repo "$REPO_FULL" --name-only 2>/dev/null) || return 1
+    FILES=$(gh_retry pr diff "$PR_NUM" --repo "$REPO_FULL" --name-only 2>/dev/null) || return 1
 
     # Configurable infrastructure patterns
     local INFRA_PATTERNS="${INFRA_PATTERNS:-\.github/|vercel\.json|supabase/|Dockerfile|docker-compose|\.env|middleware\.ts|playwright\.config}"
@@ -332,7 +332,7 @@ needs_code_simplifier() {
     local PR_NUM="$1"
     local STATS
 
-    STATS=$(gh_retry gh pr view "$PR_NUM" --repo "$REPO_FULL" --json additions,deletions --jq '.additions + .deletions' 2>/dev/null) || return 1
+    STATS=$(gh_retry pr view "$PR_NUM" --repo "$REPO_FULL" --json additions,deletions --jq '.additions + .deletions' 2>/dev/null) || return 1
 
     # Use configurable threshold
     local THRESHOLD="${CODE_SIMPLIFIER_THRESHOLD:-100}"
