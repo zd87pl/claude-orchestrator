@@ -199,8 +199,8 @@ clean_repo() {
         fi
     done
 
-    # Clean up the directory
-    rm -rf "$WORKTREE_BASE/$repo"
+    # Clean up the directory (use :? to prevent accidental deletion of parent)
+    rm -rf "${WORKTREE_BASE:?}/${repo:?}"
 
     echo "Cleaned"
 }

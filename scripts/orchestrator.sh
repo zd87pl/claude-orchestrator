@@ -115,7 +115,7 @@ workers_init_all() {
         return 1
     fi
 
-    while IFS='|' read -r name branch path date task; do
+    while IFS='|' read -r name _ _ _ _; do
         if [ -n "$name" ]; then
             worker_init "$TAB" "$name"
             ((TAB++))
