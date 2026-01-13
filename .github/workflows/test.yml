@@ -22,12 +22,24 @@ jobs:
         run: |
           ./install.sh -y
 
-          # Verify files exist
+          # Verify scripts exist
           test -f ~/.claude/scripts/orchestrator.sh
           test -f ~/.claude/scripts/orchestrator-loop.sh
           test -f ~/.claude/scripts/wt.sh
+
+          # Verify library files exist
+          test -d ~/.claude/scripts/lib
+          test -f ~/.claude/scripts/lib/common.sh
+
+          # Verify config file created
+          test -f ~/.claude/orchestrator.conf
+
+          # Verify commands and agents exist
           test -f ~/.claude/commands/spawn.md
           test -f ~/.claude/agents/qa-guardian.md
+
+          # Verify worker-states directory created
+          test -d ~/.claude/worker-states
 
           echo "All files installed correctly"
 
@@ -46,8 +58,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run ShellCheck
+      - name: Run ShellCheck on scripts
         uses: ludeeus/action-shellcheck@master
         with:
           scandir: './scripts'
+          severity: warning
+
+      - name: Run ShellCheck on library
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: './scripts/lib'
+          severity: warning
+
+      - name: Run ShellCheck on install script
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: '.'
+          additional_files: 'install.sh uninstall.sh'
           severity: warning
